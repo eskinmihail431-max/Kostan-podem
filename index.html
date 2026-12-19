@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Костян, го играть</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 40%, #1e2238 0%, #131628 55%, #0c0e1a 100%);
+    font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+    color: #fff;
+    user-select: none;
+    overflow: hidden;
+    position: relative;
+  }
+
+  h1 {
+    font-size: clamp(28px, 7vw, 44px);
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: 36px;
+    letter-spacing: 0.5px;
+    text-shadow: 0 0 30px rgba(255,255,255,0.15);
+  }
+
+  .buttons {
+    display: flex;
+    gap: 18px;
+    margin-bottom: 28px;
+    position: relative;
+  }
+
+  button {
+    border: none;
+    cursor: pointer;
+    font-size: 18px;
+    font-weight: 600;
+    padding: 16px 32px;
+    border-radius: 999px;
+    transition: transform 0.15s ease, box-shadow 0.3s ease, background 0.3s ease;
+    font-family: inherit;
+  }
+
+  button:active { transform: scale(0.95); }
+
+  #go {
+    background: #ff4f7b;
+    color: #fff;
+    box-shadow: 0 0 30px rgba(255, 79, 123, 0.6), 0 0 60px rgba(255, 79, 123, 0.3);
+  }
+
+  #go:hover {
+    box-shadow: 0 0 40px rgba(255, 79, 123, 0.8), 0 0 80px rgba(255, 79, 123, 0.4);
+  }
+
+  #notgo {
+    background: #2d3250;
+    color: #8c91ad;
+    position: relative;
+    transition: left 0.25s ease, top 0.25s ease, background 0.3s ease;
+  }
+
+  #notgo:hover { background: #363c5c; }
+
+  .counter {
+    font-size: 16px;
+    color: #8c91ad;
+  }
+</style>
+</head>
+<body>
+
+  <h1>Костян, го играть</h1>
+
+  <div class="buttons">
+    <button id="go">го</button>
+    <button id="notgo">не го</button>
+  </div>
+
+  <div class="counter">Го: <span id="count">0</span></div>
+
+<script>
+  let count = 0;
+  const countEl = document.getElementById('count');
+  const goBtn = document.getElementById('go');
+  const notGoBtn = document.getElementById('notgo');
+
+  // --- Звук клика (Web Audio API, без внешних файлов) ---
+  let audioCtx = null;
+  function playClick() {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(300, audioCtx.currentTime + 0.08);
+
+      gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.12);
+    } catch (e) {}
+  }
+
+  // --- Кнопка "го" ---
+  goBtn.addEventListener('click', () => {
+    playClick();
+    count++;
+    countEl.textContent = count;
+    goBtn.style.transform = 'scale(1.15)';
+    setTimeout(() => goBtn.style.transform = 'scale(1)', 150);
+  });
+
+  // --- Кнопка "не го" убегает ---
+  let escapeCount = 0;
+
+  function dodge() {
+    // Максимум 8 побегов, потом даём нажать (чтобы можно было уменьшить счётчик)
+    if (escapeCount >= 8) return;
+
+    escapeCount++;
+    playClick();
+
+    const maxX = window.innerWidth - notGoBtn.offsetWidth - 20;
+    const maxY = window.innerHeight - notGoBtn.offsetHeight - 20;
+
+    const newX = Math.max(20, Math.min(maxX, Math.random() * window.innerWidth));
+    const newY = Math.max(20, Math.min(maxY, Math.random() * window.innerHeight));
+
+    notGoBtn.style.position = 'fixed';
+    notGoBtn.style.left = newX + 'px';
+    notGoBtn.style.top = newY + 'px';
+  }
+
+  // Убегает при наведении (десктоп) и при касании (мобилки)
+  notGoBtn.addEventListener('mouseenter', dodge);
+  notGoBtn.addEventListener('touchstart', (e) => {
+    if (e
+
+
+scapeCount < 8) {
+      e.preventDefault();
+      dodge();
+    }
+  }, { passive: false });
+
+  // Если всё-таки поймали (после 8 побегов или кликом) — уменьшаем счётчик
+  notGoBtn.addEventListener('click', () => {
+    playClick();
+    count--;
+    countEl.textContent = count;
+    notGoBtn.style.transform = 'scale(0.9)';
+    setTimeout(() => notGoBtn.style.transform = 'scale(1)', 150);
+  });
+</script>
+
+</body>
+</html>
+
+
+
+
+
