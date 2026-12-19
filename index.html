@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Костян, го играть</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 40%, #1e2238 0%, #131628 55%, #0c0e1a 100%);
+    font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+    color: #fff;
+    user-select: none;
+    overflow: hidden;
+    position: relative;
+  }
+
+  h1 {
+    font-size: clamp(28px, 7vw, 44px);
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: 36px;
+    letter-spacing: 0.5px;
+    text-shadow: 0 0 30px rgba(255,255,255,0.15);
+    transition: color 0.3s ease, text-shadow 0.3s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    position: relative;
+    z-index: 10;
+  }
+
+  h1.win {
+    color: #fff;
+    text-shadow:
+      0 0 20px #ff4f7b,
+      0 0 40px #ff4f7b,
+      0 0 80px #ff4f7b,
+      0 0 120px #ff4f7b;
+    transform: scale(1.15);
+  }
+
+  .buttons {
+    display: flex;
+    gap: 18px;
+    margin-bottom: 28px;
+    position: relative;
+    z-index: 10;
+  }
+
+  button {
+    border: none;
+    cursor: pointer;
+    font-size: 18px;
+    font-weight: 600;
+    padding: 16px 32px;
+    border-radius: 999px;
+    transition: transform 0.15s ease, box-shadow 0.3s ease, background 0.3s ease;
+    font-family: inherit;
+  }
+
+  button:active { transform: scale(0.95); }
+
+  #go {
+    background: #ff4f7b;
+    color: #fff;
+    box-shadow: 0 0 30px rgba(255, 79, 123, 0.6), 0 0 60px rgba(255, 79, 123, 0.3);
+  }
+
+  #go:hover {
+    box-shadow: 0 0 40px rgba(255, 79, 123, 0.8), 0 0 80px rgba(255, 79, 123, 0.4);
+  }
+
+  #notgo {
+    background: #2d3250;
+    color: #8c91ad;
+    position: relative;
+    transition: left 0.25s ease, top 0.25s ease, background 0.3s ease;
+  }
+
+  #notgo:hover { background: #363c5c; }
+
+  .counter {
+    font-size: 16px;
+    color: #8c91ad;
+    position: relative;
+    z-index: 10;
+  }
+
+  #fireworks {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+  }
+</style>
+</head>
+<body>
+
+  <h1 id="title">Костян, го играть</h1>
+
+  <div class="buttons">
+    <button id="go">го</button>
+    <button id="notgo">не го</button>
+  </div>
+
+  <div class="counter">Го: <span id="count">0</span></div>
+
+  <canvas id="fireworks"></canvas>
+
+<script>
+  let count = 0;
+  const countEl = document.getElementById('count');
+  const goBtn = document.getElementById('go');
+  const notGoBtn = document.getElementById('notgo');
+  const titleEl = document.getElementById('title');
+
+  const originalTitle = 'Костян, го играть';
+  let titleTimer = null;
+
+  // --- Звук клика ---
+  let audioCtx = null;
+  function playClick() {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(300, audioCtx.currentTime + 0.08);
+
+      gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.12);
+    } catch (e) {}
+  }
+
+  // --- Салют ---
+  const canvas = document.getElementById('fireworks');
+  const ctx = canvas.getContext('2d');
+  let particles = [];
+  let animId = null;
+
+  function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+
+  function launchFireworks() {
+    const colors = ['#ff4f7b', '#ffd93d', '#4f9dff', '#6bff8f', '#c77dff', '#ff8c42', '#
+
+
+ff4f7b'];
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+
+    for (let b = 0; b < 3; b++) {
+      const bx = cx + (Math.random() - 0.5) * canvas.width * 0.4;
+      const by = cy + (Math.random() - 0.5) * canvas.height * 0.3;
+
+      const countP = 80;
+      for (let i = 0; i < countP; i++) {
+        const angle = (Math.PI * 2 * i) / countP + Math.random() * 0.2;
+        const speed = 2 + Math.random() * 5;
+        particles.push({
+          x: bx,
+          y: by,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          life: 1,
+          decay: 0.012 + Math.random() * 0.015,
+          size: 2 + Math.random() * 3
+        });
+      }
+    }
+
+    if (!animId) animateFireworks();
+  }
+
+  function animateFireworks() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.05;
+      p.vx *= 0.99;
+      p.vy *= 0.99;
+      p.life -= p.decay;
+
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+        continue;
+      }
+
+      ctx.globalAlpha = Math.max(p.life, 0);
+      ctx.fillStyle = p.color;
+      ctx.shadowBlur = 15;
+      ctx.shadowColor = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+
+    if (particles.length > 0) {
+      animId = requestAnimationFrame(animateFireworks);
+    } else {
+      animId = null;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+  }
+
+  // --- Кнопка "го" ---
+  goBtn.addEventListener('click', () => {
+    playClick();
+    count++;
+    countEl.textContent = count;
+
+    goBtn.style.transform = 'scale(1.15)';
+    setTimeout(() => goBtn.style.transform = 'scale(1)', 150);
+
+    // Меняем заголовок на ПОБЕДА
+    if (titleTimer) clearTimeout(titleTimer);
+    titleEl.textContent = 'ПОБЕДА!';
+    titleEl.classList.add('win');
+
+    launchFireworks();
+
+    titleTimer = setTimeout(() => {
+      titleEl.textContent = originalTitle;
+      titleEl.classList.remove('win');
+    }, 2500);
+  });
+
+  // --- Кнопка "не го" убегает ---
+  let escapeCount = 0;
+  let isFixed = false;
+
+  function dodge() {
+    if (escapeCount >= 8) return;
+    escapeCount++;
+    playClick();
+
+    if (!isFixed) {
+      notGoBtn.style.position = 'fixed';
+      isFixed = true;
+    }
+
+    const maxX = window.innerWidth - notGoBtn.offsetWidth - 20;
+    const maxY = window.innerHeight - notGoBtn.offsetHeight - 20;
+
+    const newX = Math.max(20, Math.min(maxX, Math.random() * maxX));
+    const newY = Math.max(20, Math.min(maxY, Math.random() * maxY));
+
+    notGoBtn.style.left = newX + 'px';
+    notGoBtn.style.top = newY + 'px';
+  }
+
+  notGoBtn.addEventListener('mouseenter', dodge);
+
+  notGoBtn.addEventListener('touchstart', (e) => {
+    if (escapeCount < 8) {
+      e.preventDefault();
+      dodge();
+    }
+  }, { passive: false });
+
+  notGoBtn.addEventListener('click', () => {
+    playClick();
+    count--;
+    countEl.textContent = count;
+    notGoBtn.style.transform = 'scale(0.9)';
+    setTimeout(() => notGoBtn.style.transform = 'scale(1)', 150);
+  });
+</script>
+
+</body>
+
+
+
+
