@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Костян, сегодня идем?</title>
+<style>
+  body {
+    margin: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #1a1a1a;
+    background: radial-gradient(circle at 50% 40%, #2b2b2b 0%, #141414 70%, #0a0a0a 100%);
+    font-family: Arial, sans-serif;
+    overflow: hidden;
+    user-select: none;
+    position: relative;
+  }
+
+  h1 {
+    color: #f0f0f0;
+    font-size: 42px;
+    text-shadow: 0 0 15px rgba(255,255,255,0.25);
+    margin-bottom: 60px;
+    text-align: center;
+    z-index: 1;
+  }
+
+  .buttons {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 60px;
+    width: 100%;
+    z-index: 1;
+  }
+
+  button {
+    font-size: 24px;
+    padding: 15px 50px;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    font-weight: bold;
+    transition: transform 0.1s;
+  }
+
+  #yes {
+    background: #2ecc71;
+    color: white;
+    box-shadow: 0 5px 20px rgba(46, 204, 113, 0.5);
+  }
+
+  #yes:hover {
+    transform: scale(1.1);
+  }
+
+  #no {
+    background: #e74c3c;
+    color: white;
+    box-shadow: 0 5px 20px rgba(231, 76, 60, 0.5);
+  }
+
+  #result {
+    margin-top: 40px;
+    color: #f0f0f0;
+    font-size: 28px;
+    opacity: 0;
+    transition: opacity 0.5s;
+    text-align: center;
+    z-index: 1;
+  }
+
+  #fireworks {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9999;
+  }
+</style>
+</head>
+<body>
+
+<h1>КОСТЯН, СЕГОДНЯ ИДЁМ?</h1>
+
+<div class="buttons">
+  <button id="yes">ДА</button>
+  <button id="no">НЕТ</button>
+</div>
+
+<div id="result"></div>
+
+<canvas id="fireworks"></canvas>
+
+<script>
+  const noBtn = document.getElementById('no');
+  const yesBtn = document.getElementById('yes');
+  const result = document.getElementById('result');
+
+  // === ЗВУК ===
+  let audioCtx = null;
+
+  function initAudio() {
+    try {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    } catch (e) {
+      console.log('Audio init error:', e);
+    }
+  }
+
+  function playSound(type) {
+    initAudio();
+    if (!audioCtx) return;
+
+    try {
+      if (type === 'yes') {
+        playCheer();
+      } else {
+        playFart();
+      }
+    } catch (e) {
+      console.log('Sound error:', e);
+    }
+  }
+
+  // Звук "Ураааа!"
+  function playCheer() {
+    const now = audioCtx.currentTime;
+
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.type = 'triangle';
+      const t = now + i * 0.08;
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+      osc.start(t);
+      osc.stop(t + 0.3);
+    });
+
+    const bufferSize = audioCtx.sampleRate * 0.4;
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.3));
+    }
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = buffer;
+    const noiseGain = audioCtx.createGain();
+    noiseGain.gain.setValueAtTime(0.15, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+    noise.connect(noiseGain);
+    noiseGain.connect(audioCtx.destination);
+    noise.start(now);
+
+    try {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance('Ураааа!');
+        utter.lang = 'ru-RU';
+        utter.pitch = 1.5;
+        utter.rate = 0.9;
+        utter.volume = 1;
+        window.sp
+
+
+eechSynthesis.speak(utter);
+      }
+    } catch (e) {
+      console.log('Speech error:', e);
+    }
+  }
+
+  // Звук пука
+  function playFart() {
+    const now = audioCtx.currentTime;
+
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    const lfo = audioCtx.createOscillator();
+    const lfoGain = audioCtx.createGain();
+
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(90, now);
+    osc.frequency.exponentialRampToValueAtTime(45, now + 0.5);
+
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(18, now);
+    lfo.frequency.linearRampToValueAtTime(8, now + 0.5);
+    lfoGain.gain.setValueAtTime(25, now);
+    lfoGain.gain.linearRampToValueAtTime(5, now + 0.5);
+
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.frequency);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(0.35, now + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+
+    osc.start(now);
+    osc.stop(now + 0.65);
+    lfo.start(now);
+    lfo.stop(now + 0.65);
+
+    const bufferSize = audioCtx.sampleRate * 0.5;
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.5));
+    }
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = buffer;
+    const noiseFilter = audioCtx.createBiquadFilter();
+    noiseFilter.type = 'lowpass';
+    noiseFilter.frequency.setValueAtTime(400, now);
+    noiseFilter.frequency.exponentialRampToValueAtTime(100, now + 0.5);
+    const noiseGain = audioCtx.createGain();
+    noiseGain.gain.setValueAtTime(0.15, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+    noise.connect(noiseFilter);
+    noiseFilter.connect(noiseGain);
+    noiseGain.connect(audioCtx.destination);
+    noise.start(now);
+
+    setTimeout(() => {
+      if (!audioCtx) return;
+      const osc2 = audioCtx.createOscillator();
+      const gain2 = audioCtx.createGain();
+      osc2.type = 'sawtooth';
+      osc2.frequency.setValueAtTime(70, audioCtx.currentTime);
+      osc2.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime + 0.15);
+      osc2.connect(gain2);
+      gain2.connect(audioCtx.destination);
+      gain2.gain.setValueAtTime(0.001, audioCtx.currentTime);
+      gain2.gain.exponentialRampToValueAtTime(0.2, audioCtx.currentTime + 0.02);
+      gain2.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.2);
+      osc2.start(audioCtx.currentTime);
+      osc2.stop(audioCtx.currentTime + 0.25);
+    }, 550);
+  }
+
+  // === САЛЮТ ===
+  const canvas = document.getElementById('fireworks');
+  const ctx = canvas.getContext('2d');
+  let particles = [];
+  let animationId = null;
+
+  function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+
+  const COLORS = ['#ff4d4d', '#ffd93d', '#6bcB77', '#4d96ff', '#ff6bd6', '#ffa94d', '#a66bff', '#ffffff'];
+
+  function createFirework(x, y, count) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = Math.random() * 6 + 2;
+      particles.push({
+        x: x,
+        y: y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        color: COLORS[Math.floor(Math.random() * COLORS.length)],
+        size: Math.random() * 4 + 2,
+        life: 1,
+        decay: Math.random() * 0.015 + 0.01,
+        gravity: 0.08
+      });
+    }
+  }
+
+  function launchFireworks() {
+    const w = canvas.width;
+    const h = canvas.height;
+    const bursts = [
+      { x: w * 0.2, y: h * 0.3, delay: 0 },
+      { x: w * 0.8, y: h * 0.3, delay: 150 },
+      { x: w * 0.5, y: h * 0.2, delay: 300 },
+      { x: w * 0.35, y: h * 0.5, delay: 450 },
+      { x: w * 0.65, y: h * 0.5, delay: 600 },
+    ];
+    bursts.forEach(b => {
+      setTimeout(() => createFirework(b.x, b.y, 80), b.delay);
+    });
+
+    if (!animationId) animate();
+  }
+
+  function animate() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += p.gravity;
+      p.vx *= 0.99;
+      p.vy *= 0.99;
+      p.life -= p.decay;
+
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+        continue;
+      }
+
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.globalAlpha = 1;
+
+    if (particles.length > 0) {
+      animationId = requestAnimationFrame(animate);
+    } else {
+      animationId = null;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+  }
+
+  // === ЛОГИКА КНОПОК ===
+  let started = false;
+
+  function initNoButton() {
+    if (started) return;
+    started = true;
+
+    const rect = noBtn.getBoundingClientRect();
+    noBtn.style.position = 'fixed';
+    noBtn.style.left = rect.left + 'px';
+    noBtn.style.top = rect.top + 'px';
+    noBtn.style.transition = 'left 0.15s ease, top 0.15s ease';
+
+    const shift = (noBtn.offsetWidth + 60) / 2;
+    yesBtn.style.transform = 'translateX(-' + shift + 'px)';
+  }
+
+  window.addEventListener('load', initNoButton);
+  if (document.readyState === 'complete') initNoButton();
+
+  let lastFartTime = 0;
+
+  function teleportNo(playSoundOnEscape) {
+    initNoButton();
+    const btnW = noBtn.offsetWidth;
+    const btnH = noBtn.offsetHeight;
+    const maxX = window.innerWidth - btnW - 20;
+    const maxY = window.innerHeight - btnH - 20;
+
+    const newX = Math.random() * maxX;
+    const newY = Math.random() * maxY;
+
+    noBtn.style.left = newX + 'px';
+    noBtn.style.top = newY + 'px';
+
+    if (playSoundOnEscape) {
+      const now = Date.now();
+      if (now - lastFartTime > 300) {
+        lastFartTime = now;
+        playSound('no');
+      }
+    }
+  }
+
+  document.addEventListener('mousemove', (e) => {
+    const rect = noBtn.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+
+    const dist = Math.hypot(e.clientX - centerX, e.clientY - centerY);
+
+    if (dist < 180) {
+      teleportNo(true);
+    }
+  });
+
+  noBtn.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    teleportNo(true);
+  }, { passive: false });
+
+  yesBtn.addEventListener('click', () => {
+    playSound('yes');
+    launchFireworks();
+    result.textContent = 'Красава, жду тебя';
+    result.style.opacity = '1';
+  });
+
+  noBtn.addEventListener('click', () => {
+    playSound('no');
+    result.textContent = 'Правильный ответ только ДА 😏';
+    result.style.opacity = '1';
+  });
+
+  // Разблокировка звука по первому клику/касанию
+  document.addEventListener('click', initAudio, { once: true });
+  document.addEventListener('touchstart', initAudio, { once: true });
+  document.addEventListener('keydown', initAudio, { once: true });
+</script>
+
+</body>
+</html>
